@@ -55,7 +55,7 @@ Sælvig ↔ Hou hattı için kaynak MMSI `219019887` olan geminin 37 gidiş ve 2
 | `excel_cikti.py` | Tahminleri Excel tablosuna aktarır. |
 | `excel_ais.xlsx` | Excel çıktısında kullanılan şablondur. |
 
-##Örnek Çalışma Dosyaları
+## Örnek Çalışma Dosyaları
 
-Bu klasör içinde bulunan dosyalardan "gecmis_seferler.csv" orijinal AIS verileri değildir, sadece kullanılabilirliğini göstermek amacıyla filtrelenmiş ve düşük boyuta sahip filtreli AIS verileridir.
-"yeni_sefer.csv" dosyası da yukarda bahsedildiği gibi, bir simülasyon gemisinden oluşturulmuş verilerdir.
+- `gecmis_seferler.csv`, gerçek AIS kayıtlarından alınmış bir günlük örnektir. Dosya boyutunu küçültmek için her 30 saniyelik aralıktan bir kayıt seçilmiştir.
+- `yeni_sefer.csv`, simülasyon gemisinin Sælvig → Hou → Sælvig seferi için üretilen AIS kayıtlarını içerir.
