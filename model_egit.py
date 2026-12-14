@@ -4,11 +4,14 @@ import argparse
 import csv
 import json
 import math
+import sqlite3
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
+from tempfile import TemporaryDirectory
 
 from ais_rota import fit_route, read_tracks
+from rota_gpkg import write_route_geopackage
 
 
 HERE = Path(__file__).resolve().parent
@@ -89,8 +92,11 @@ def main():
     try:
         if args.ais:
             output = args.model or Path("rota_modeli.json")
-            if output.resolve() in {path.resolve() for path in args.ais}:
-                raise ValueError("Model için ham AIS dosyalarından farklı bir yol kullan.")
+            qgis_output = output.with_name(f"{output.stem}_qgis.gpkg")
+            inputs = {path.resolve() for path in args.ais}
+            outputs = {output.resolve(), qgis_output.resolve()}
+            if len(outputs) != 2 or inputs & outputs:
+                raise ValueError("Model, GeoPackage ve ham AIS dosyaları için ayrı yollar kullan.")
             limits = (args.aralik_m, args.liman_yaricapi_m, args.maks_bosluk_dk)
             if any(not math.isfinite(value) or value <= 0 for value in limits):
                 raise ValueError("Aralık, yarıçap ve kayıt boşluğu pozitif olmalı.")
@@ -102,19 +108,26 @@ def main():
             tracks = read_tracks(args.ais, args.mmsi)
             model = fit_route(tracks, args.aralik_m, args.liman_yaricapi_m,
                               60 * args.maks_bosluk_dk, ports)
-            output.write_text(json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
+            with TemporaryDirectory(dir=output.parent) as staging:
+                staged_json = Path(staging) / output.name
+                staged_gpkg = Path(staging) / qgis_output.name
+                staged_json.write_text(json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
+                write_route_geopackage(model, staged_gpkg)
+                staged_gpkg.replace(qgis_output)
+                staged_json.replace(output)
             for name, (lat, lon) in zip(("A", "B"), model["terminals"]):
                 print(f"Liman {name} yaklaşık konum: {lat:.5f}, {lon:.5f}")
             counts = model["trip_counts"]
             print(f"Eğitim seferleri: A → B {counts[0]}, B → A {counts[1]}")
             print(f"Rota modeli yazıldı. {output}")
+            print(f"QGIS katmanları yazıldı. {qgis_output}")
         else:
             output = args.model or Path("sure_modeli.csv")
             if args.egitim.resolve() == output.resolve():
                 raise ValueError("Eğitim ve model dosyaları için ayrı yollar kullan.")
             count = train(args.egitim, output)
             print(f"{count} geçiş profili yazıldı. {output}")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Hata: {error}\n")
 
 
